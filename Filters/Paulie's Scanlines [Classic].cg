@@ -1,0 +1,73 @@
+/*
+ * ============================================================
+ * PAULIE'S SCANLINES  [Classic]
+ * Version 1.0
+ *
+ * Lightweight single-pass horizontal scanline filter.
+ * Based on the working Paulie's Scanlines 1.0 shader.
+ *
+ * Target: OpenEmu 2.0.9.1 / legacy Cg
+ * ============================================================
+ */
+
+struct scanline_coord
+{
+    float angle;
+};
+
+struct input
+{
+    float2 video_size;
+    float2 texture_size;
+    float2 output_size;
+    float frame_count;
+    float frame_direction;
+    float frame_rotation;
+};
+
+/* Scanline appearance */
+const float scanline_amplitude = 1.35;
+const float scanline_floor = 0.12;
+const float scanline_phase = 0.50;
+
+/* Vertex shader */
+void main_vertex
+(
+    float4 position : POSITION,
+    out float4 oPosition : POSITION,
+    uniform float4x4 modelViewProj,
+    float4 color : COLOR,
+    out float4 oColor : COLOR,
+    float2 tex : TEXCOORD,
+    out float2 oTex : TEXCOORD,
+    uniform input IN,
+    out scanline_coord coords : TEXCOORD2
+)
+{
+    oPosition = mul(modelViewProj, position);
+    oColor = color;
+    oTex = tex;
+
+    coords.angle =
+        tex.y * (3.141592654 * IN.texture_size.y)
+        + scanline_phase;
+}
+
+/* Fragment shader */
+float4 main_fragment
+(
+    in scanline_coord co : TEXCOORD2,
+    float2 tex : TEXCOORD,
+    uniform sampler2D s0 : TEXUNIT0
+) : COLOR
+{
+    float3 color = tex2D(s0, tex).xyz;
+
+    float lines = abs(sin(co.angle));
+    lines *= scanline_amplitude;
+    lines = clamp(lines, scanline_floor, 1.0);
+
+    color *= lines;
+
+    return float4(color, 1.0);
+}

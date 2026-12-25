@@ -1,0 +1,87 @@
+/*
+ * ============================================================
+ * PAULIE'S SCANLINES
+ * Version 1.0
+ *
+ * Inspired by RetroArch's Scanlines Sine Absolute Value shader
+ * Original scanline algorithm: RiskyJumps
+ *
+ * Target: OpenEmu 2.0.9.1
+ * Format: Legacy Cg
+ *
+ * Features:
+ * - Smooth horizontal scanlines
+ * - Adjustable brightness floor
+ * - No blur
+ * - No curvature
+ * - No phosphor mask
+ * - Lightweight single-pass rendering
+ * ============================================================
+ */
+
+struct scanline_coord
+{
+    float angle;
+};
+
+struct input
+{
+    float2 video_size;
+    float2 texture_size;
+    float2 output_size;
+    float frame_count;
+    float frame_direction;
+    float frame_rotation;
+};
+
+/* Scanline appearance */
+const float scanline_amplitude = 1.25;
+const float scanline_floor = 0.18;
+const float scanline_phase = 0.50;
+
+/* Vertex shader */
+void main_vertex
+(
+    float4 position : POSITION,
+    out float4 oPosition : POSITION,
+    uniform float4x4 modelViewProj,
+    float4 color : COLOR,
+    out float4 oColor : COLOR,
+    float2 tex : TEXCOORD,
+    out float2 oTex : TEXCOORD,
+    uniform input IN,
+    out scanline_coord coords : TEXCOORD2
+)
+{
+    oPosition = mul(modelViewProj, position);
+    oColor = color;
+    oTex = tex;
+
+    /* Match RetroArch's sine scanline frequency */
+    coords.angle =
+        tex.y * (3.141592654 * IN.texture_size.y)
+        + scanline_phase;
+}
+
+/* Fragment shader */
+float4 main_fragment
+(
+    in scanline_coord co : TEXCOORD2,
+    float2 tex : TEXCOORD,
+    uniform sampler2D s0 : TEXUNIT0
+) : COLOR
+{
+    float3 color = tex2D(s0, tex).xyz;
+
+    /* Smooth sine-wave scanline profile */
+    float lines = abs(sin(co.angle));
+
+    lines *= scanline_amplitude;
+
+    /* Preserve a little brightness in the dark bands */
+    lines = clamp(lines, scanline_floor, 1.0);
+
+    color *= lines;
+
+    return float4(color, 1.0);
+}

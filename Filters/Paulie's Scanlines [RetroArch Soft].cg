@@ -1,0 +1,88 @@
+/*
+ * ============================================================
+ * PAULIE'S SCANLINES RetroArch Soft
+ * Version 1.0 — RetroArch Sine Absolute Value edition
+ *
+ * Reference:
+ * RetroArch scanlines-sine-abs.glsl by RiskyJumps
+ * Public domain
+ *
+ * Target: OpenEmu 2.0.9.1 / legacy Cg
+ *
+ * This port preserves the RetroArch sine-absolute-value
+ * brightness formula. Parameters below define each variant.
+ * ============================================================
+ */
+
+struct scanline_coord
+{
+    float angle;
+};
+
+struct input
+{
+    float2 video_size;
+    float2 texture_size;
+    float2 output_size;
+    float frame_count;
+    float frame_direction;
+    float frame_rotation;
+};
+
+/* RetroArch-style parameters */
+const float scanline_amplitude = 1.00;
+const float scanline_phase = 0.50;
+const float scanline_black = 0.18;
+const float scanline_white = 0.90;
+
+/* Match RetroArch: freq = 0.5, omega = 2 * PI * freq */
+const float scanline_frequency = 0.50;
+const float scanline_pi = 3.141592654;
+
+/* Vertex shader */
+void main_vertex
+(
+    float4 position : POSITION,
+    out float4 oPosition : POSITION,
+    uniform float4x4 modelViewProj,
+    float4 color : COLOR,
+    out float4 oColor : COLOR,
+    float2 tex : TEXCOORD,
+    out float2 oTex : TEXCOORD,
+    uniform input IN,
+    out scanline_coord coords : TEXCOORD2
+)
+{
+    oPosition = mul(modelViewProj, position);
+    oColor = color;
+    oTex = tex;
+
+    float omega = 2.0 * scanline_pi * scanline_frequency;
+    coords.angle = tex.y * omega * IN.texture_size.y + scanline_phase;
+}
+
+/* Fragment shader */
+float4 main_fragment
+(
+    in scanline_coord co : TEXCOORD2,
+    float2 tex : TEXCOORD,
+    uniform sampler2D s0 : TEXUNIT0
+) : COLOR
+{
+    float3 color = tex2D(s0, tex).xyz;
+
+    /* RetroArch formula:
+       lines = abs(sin(angle) * amplitude)
+       lines *= lines_white - lines_black
+       lines += lines_black
+    */
+    float lines = sin(co.angle);
+    lines *= scanline_amplitude;
+    lines = abs(lines);
+    lines *= (scanline_white - scanline_black);
+    lines += scanline_black;
+
+    color *= lines;
+
+    return float4(color, 1.0);
+}
